@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/* Soul Tracks — restrained ink, ivory, and warm-neutral palette          */
+/* ------------------------------------------------------------------ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --canvas: #f7f4f1;
+  --canvas-raised: #ffffff;
+  --ink-900: #171614;
+  --ink-700: #171614;
+  --ink-500: #5c5954;
+  --ink-400: #5c5954;
+  --ink-300: #7f7a75;
+  --line: rgba(23, 22, 20, 0.18);
+  --accent: #1a1a1a;
+  --accent-soft: rgba(26, 26, 26, 0.08);
+  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-border: rgba(23, 22, 20, 0.08);
+}
+
+.dark {
+  --canvas: #090909;
+  --canvas-raised: #121212;
+  --ink-900: #f5f1ee;
+  --ink-700: #f5f1ee;
+  --ink-500: #d7d0ca;
+  --ink-400: #d7d0ca;
+  --ink-300: #a59e98;
+  --line: rgba(255, 255, 255, 0.12);
+  --accent: #f5f1ee;
+  --accent-soft: rgba(245, 241, 238, 0.08);
+  --glass-bg: rgba(18, 18, 18, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.08);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-canvas-raised: var(--canvas-raised);
+  --color-ink-900: var(--ink-900);
+  --color-ink-700: var(--ink-700);
+  --color-ink-500: var(--ink-500);
+  --color-ink-400: var(--ink-400);
+  --color-ink-300: var(--ink-300);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-steel: #748d92;
+  --color-brass: #748d92;
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+
+  --shadow-elevation-sm: 0 1px 2px rgba(15, 21, 26, 0.08),
+    0 4px 12px -4px rgba(15, 21, 26, 0.1);
+  --shadow-elevation: 0 2px 6px rgba(15, 21, 26, 0.06),
+    0 12px 28px -10px rgba(15, 21, 26, 0.14),
+    0 20px 40px -15px rgba(15, 21, 26, 0.1);
+  --shadow-elevation-lg: 0 4px 10px rgba(15, 21, 26, 0.08),
+    0 20px 48px -12px rgba(15, 21, 26, 0.18),
+    0 40px 90px -30px rgba(15, 21, 26, 0.24);
+
+  --radius-xl2: 1.125rem;
+  --radius-xl3: 1.5rem;
+  --radius-pill: 999px;
+
+  --ease-spring: cubic-bezier(0.22, 1.4, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink-900);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01" on, "cv11" on;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background-color 0.45s var(--ease-out-expo),
+    color 0.45s var(--ease-out-expo);
+}
+
+::selection {
+  background: rgba(23, 22, 20, 0.14);
+  color: var(--ink-900);
+}
+
+/* Display type — tight optical tracking */
+.display {
+  letter-spacing: -0.032em;
+  line-height: 1.04;
+}
+.headline {
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+.eyebrow {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 600;
+  font-size: 0.6875rem;
+}
+
+/* Frosted glass surfaces */
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid var(--glass-border);
+}
+.glass-strong {
+  background: var(--glass-bg);
+  backdrop-filter: blur(28px) saturate(1.6);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  border: 1px solid var(--glass-border);
+}
+
+/* Card image frame — stands on the #2E3944 container tone */
+.frame {
+  box-shadow: var(--shadow-elevation);
+  transition: box-shadow 0.6s var(--ease-out-expo),
+    transform 0.6s var(--ease-spring);
+}
+.frame:hover {
+  box-shadow: var(--shadow-elevation-lg);
+}
+
+/* Hover vignette for photo cards */
+.vignette {
+  background: linear-gradient(
+    to top,
+    rgba(10, 18, 25, 0.78) 0%,
+    rgba(10, 18, 25, 0.36) 26%,
+    rgba(10, 18, 25, 0.09) 55%,
+    rgba(10, 18, 25, 0) 78%
+  );
+}
+
+/* Shimmer placeholder */
+.shimmer {
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 180% 0;
+  }
+  to {
+    background-position: -80% 0;
+  }
+}
+
+/* Fine grain, barely-there texture */
+.grain::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.dark .grain::before {
+  opacity: 0.055;
+}
+
+/* Hide scrollbars on horizontal rails */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Global scrollbar, quietly styled */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--ink-300);
+  border-radius: 999px;
+  border: 3px solid var(--canvas);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Focus, but editorial — deep teal ring */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-400);
+}
