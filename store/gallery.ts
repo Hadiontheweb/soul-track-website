@@ -121,12 +121,16 @@ export const useStore = create<GalleryState>()((set, get) => ({
   lightboxIndex: null,
 
   init: async () => {
-    set({ photos: [...SEED_NATURE_PHOTOS], galleryError: null });
-    if (!isSupabaseConfigured) return;
+    if (!isSupabaseConfigured) {
+      set({ photos: [...SEED_NATURE_PHOTOS], galleryError: null });
+      return;
+    }
+
+    set({ photos: [], galleryError: null });
 
     try {
       const savedPhotos = await loadGallery();
-      set({ photos: [...savedPhotos, ...SEED_NATURE_PHOTOS], galleryError: null });
+      set({ photos: savedPhotos, galleryError: null });
     } catch (error) {
       console.error("Could not load stored archive photographs.", error);
       set({ galleryError: "Some stored photographs could not be loaded from the server." });
