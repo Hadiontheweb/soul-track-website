@@ -218,6 +218,7 @@ drop policy if exists "users insert own photos" on photos;
 drop policy if exists "users update own photos" on photos;
 drop policy if exists "users delete own photos" on photos;
 create policy "published photos are readable" on photos for select using (published = true);
+grant select on table public.photos to anon, authenticated;
 
 -- Likes: world-readable, self-managed
 drop policy if exists "likes are readable" on photo_likes;
