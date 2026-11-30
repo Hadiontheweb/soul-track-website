@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Search } from "lucide-react";
@@ -49,24 +50,15 @@ export default function Header() {
             isGalleryHome ? "text-white" : "text-ink-900",
           )}
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 48 48"
-            className="size-7 sm:size-8"
-            fill="none"
-          >
-            <circle cx="24" cy="12" r="4.5" fill="currentColor" opacity=".85" />
-            <path
-              d="M4 33 16.5 19l7 8 7.5-11L44 33M4 33h40M5 39c7-5 13-5 20 0s13 5 18 0"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.7"
-            />
-          </svg>
-          <span className="font-serif text-xs font-medium uppercase tracking-[0.16em] sm:text-sm">
-            Soul Tracks
-          </span>
+          <Image
+            src="/soul-tracks-logo.svg"
+            alt=""
+            width={160}
+            height={35}
+            priority
+            unoptimized
+            className={cn("h-auto w-[136px] sm:w-40", isGalleryHome && "brightness-0 invert")}
+          />
         </Link>
 
         <nav
