@@ -63,8 +63,15 @@ async function readCaptureMetadata(buffer: Buffer): Promise<CaptureMetadata> {
 
   try {
     const metadata: unknown = await exifr.parse(buffer, {
-      tiff: { pick: ["Make", "Model"] },
-      exif: { pick: ["FocalLength", "FNumber", "ExposureTime", "ISO"] },
+      pick: [
+        "Make",
+        "Model",
+        "FocalLength",
+        "FocalLengthIn35mmFormat",
+        "FNumber",
+        "ExposureTime",
+        "ISO",
+      ],
       gps: false,
       iptc: false,
       xmp: false,
@@ -74,7 +81,8 @@ async function readCaptureMetadata(buffer: Buffer): Promise<CaptureMetadata> {
     });
     if (!isRecord(metadata)) return empty;
 
-    const focalLength = getExifNumber(metadata.FocalLength);
+    const focalLength =
+      getExifNumber(metadata.FocalLengthIn35mmFormat) ?? getExifNumber(metadata.FocalLength);
     const aperture = getExifNumber(metadata.FNumber);
     return {
       cameraMake: typeof metadata.Make === "string" ? metadata.Make.trim() : "",
