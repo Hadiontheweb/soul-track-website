@@ -157,7 +157,19 @@ export default function AdminPanel({
       setShutterSpeed("");
       setIso("");
       selectFile(null);
-      setMessage("Photograph saved to the archive.");
+      const hasCaptureDetails = Boolean(
+        result.cameraMake ||
+          result.cameraModel ||
+          result.focalLength ||
+          result.aperture ||
+          result.shutterSpeed ||
+          result.iso,
+      );
+      setMessage(
+        hasCaptureDetails
+          ? "Photograph saved. Camera details were read from the image."
+          : "Photograph saved. This image has no embedded camera details; you can add them manually.",
+      );
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Photograph could not be saved.");
     } finally {
@@ -298,7 +310,7 @@ export default function AdminPanel({
               </div>
 
               <details className="rounded-xl border border-line px-4 py-3">
-                <summary className="cursor-pointer text-sm font-semibold">Capture details (optional)</summary>
+                <summary className="cursor-pointer text-sm font-semibold">Capture details (read from image when available)</summary>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Field label="Camera make" value={cameraMake} onChange={setCameraMake} maxLength={80} />
                   <Field label="Camera model" value={cameraModel} onChange={setCameraModel} maxLength={80} />
@@ -307,6 +319,9 @@ export default function AdminPanel({
                   <Field label="Shutter speed" value={shutterSpeed} onChange={setShutterSpeed} maxLength={40} />
                   <Field label="ISO" value={iso} onChange={setIso} inputMode="numeric" maxLength={8} />
                 </div>
+                <p className="mt-3 text-xs text-ink-500">
+                  Many edited or social-media images have their camera metadata removed. GPS location is not read automatically.
+                </p>
               </details>
 
               <button

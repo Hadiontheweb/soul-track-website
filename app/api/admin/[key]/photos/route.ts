@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import exifr from "exifr";
 import sharp, { type Metadata } from "sharp";
 import { NextRequest, NextResponse } from "next/server";
 import { CATEGORIES } from "@/lib/categories";
@@ -21,9 +22,72 @@ const MIME_EXTENSION: Record<string, string> = {
   "image/webp": "webp",
 };
 
+interface CaptureMetadata {
+  cameraMake: string;
+  cameraModel: string;
+  focalLength: string;
+  aperture: string;
+  shutterSpeed: string;
+  iso: number;
+}
+
 function field(form: FormData, name: string, maxLength: number): string {
   const value = form.get(name);
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getExifNumber(value: unknown): number | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return typeof candidate === "number" && Number.isFinite(candidate) ? candidate : undefined;
+}
+
+function formatExposureTime(seconds: number | undefined): string {
+  if (seconds === undefined || seconds <= 0) return "";
+  if (seconds < 1) return `1/${Math.round(1 / seconds)}s`;
+  return `${Number(seconds.toFixed(2))}s`;
+}
+
+async function readCaptureMetadata(buffer: Buffer): Promise<CaptureMetadata> {
+  const empty: CaptureMetadata = {
+    cameraMake: "",
+    cameraModel: "",
+    focalLength: "",
+    aperture: "",
+    shutterSpeed: "",
+    iso: 0,
+  };
+
+  try {
+    const metadata: unknown = await exifr.parse(buffer, {
+      tiff: { pick: ["Make", "Model"] },
+      exif: { pick: ["FocalLength", "FNumber", "ExposureTime", "ISO"] },
+      gps: false,
+      iptc: false,
+      xmp: false,
+      icc: false,
+      jfif: false,
+      ihdr: false,
+    });
+    if (!isRecord(metadata)) return empty;
+
+    const focalLength = getExifNumber(metadata.FocalLength);
+    const aperture = getExifNumber(metadata.FNumber);
+    return {
+      cameraMake: typeof metadata.Make === "string" ? metadata.Make.trim() : "",
+      cameraModel: typeof metadata.Model === "string" ? metadata.Model.trim() : "",
+      focalLength: focalLength ? `${focalLength}mm` : "",
+      aperture: aperture ? `f/${aperture}` : "",
+      shutterSpeed: formatExposureTime(getExifNumber(metadata.ExposureTime)),
+      iso: Math.min(Math.max(Math.round(getExifNumber(metadata.ISO) ?? 0), 0), 200_000),
+    };
+  } catch (error) {
+    console.warn("Could not read camera metadata from uploaded photograph.", error);
+    return empty;
+  }
 }
 
 function hasExpectedSignature(buffer: Buffer, mimeType: string): boolean {
@@ -140,6 +204,7 @@ export async function POST(
   const rotated = metadata.orientation !== undefined && metadata.orientation >= 5 && metadata.orientation <= 8;
   const width = rotated ? metadata.height : metadata.width;
   const height = rotated ? metadata.width : metadata.height;
+  const captureMetadata = await readCaptureMetadata(buffer);
   const id = randomUUID();
   const extension = MIME_EXTENSION[file.type];
   const originalPath = `${id}/original.${extension}`;
@@ -197,12 +262,18 @@ export async function POST(
       thumbnail_path: thumbnailPath,
       width,
       height,
-      camera_make: field(form, "cameraMake", 80),
-      camera_model: field(form, "cameraModel", 80),
-      focal_length: field(form, "focalLength", 40),
-      aperture: field(form, "aperture", 40),
-      shutter_speed: field(form, "shutterSpeed", 40),
-      iso: Math.min(Math.max(Number.parseInt(field(form, "iso", 8), 10) || 0, 0), 200_000),
+      camera_make: field(form, "cameraMake", 80) || captureMetadata.cameraMake,
+      camera_model: field(form, "cameraModel", 80) || captureMetadata.cameraModel,
+      focal_length: field(form, "focalLength", 40) || captureMetadata.focalLength,
+      aperture: field(form, "aperture", 40) || captureMetadata.aperture,
+      shutter_speed: field(form, "shutterSpeed", 40) || captureMetadata.shutterSpeed,
+      iso: Math.min(
+        Math.max(
+          Number.parseInt(field(form, "iso", 8), 10) || captureMetadata.iso,
+          0,
+        ),
+        200_000,
+      ),
       dominant_colors: dominantColors,
     })
     .select("*")
