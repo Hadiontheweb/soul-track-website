@@ -446,7 +446,6 @@ function DownloadMenu({ photo }: { photo: Photo }) {
     a.href = buildDownloadUrl(photo, opt);
     a.download = `${photo.slug}-${opt.id}.jpg`;
     a.rel = "noopener";
-    a.target = "_blank";
     a.click();
     setDone(optionId);
     setTimeout(() => setDone(null), 2400);
