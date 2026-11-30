@@ -10,6 +10,14 @@ import { useStore } from "@/store/gallery";
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
+function isHeifFile(file: File): boolean {
+  return (
+    file.type === "image/heic" ||
+    file.type === "image/heif" ||
+    /\.(heic|heif)$/i.test(file.name)
+  );
+}
+
 export default function AdminPanel({
   routeKey,
   initialAuthenticated,
@@ -44,7 +52,7 @@ export default function AdminPanel({
 
   function selectFile(nextFile: File | null) {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-    const nextPreviewUrl = nextFile ? URL.createObjectURL(nextFile) : null;
+    const nextPreviewUrl = nextFile && !isHeifFile(nextFile) ? URL.createObjectURL(nextFile) : null;
     previewUrlRef.current = nextPreviewUrl;
     setPreviewUrl(nextPreviewUrl);
     setFile(nextFile);
@@ -271,11 +279,13 @@ export default function AdminPanel({
                   <CloudUpload size={27} strokeWidth={1.6} className="text-ink-500" />
                 )}
                 <span className="text-sm font-semibold">
-                  {file ? file.name : "Choose a JPG, PNG, or WebP (up to 4 MB)"}
+                  {file
+                    ? `${file.name}${isHeifFile(file) ? " · preview available after upload" : ""}`
+                    : "Choose a JPG, PNG, WebP, or HEIC/HEIF (up to 4 MB)"}
                 </span>
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                   className="sr-only"
                   onChange={(event) => selectFile(event.currentTarget.files?.[0] ?? null)}
                 />

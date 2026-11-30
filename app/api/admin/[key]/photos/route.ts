@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import exifr from "exifr";
+import heicConvert from "heic-convert";
 import sharp, { type Metadata } from "sharp";
 import { NextRequest, NextResponse } from "next/server";
 import { CATEGORIES } from "@/lib/categories";
@@ -21,6 +22,8 @@ const MIME_EXTENSION: Record<string, string> = {
   "image/png": "png",
   "image/webp": "webp",
 };
+const HEIF_MIME_TYPES = new Set(["image/heic", "image/heif"]);
+const HEIF_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "mif1"]);
 
 interface CaptureMetadata {
   cameraMake: string;
@@ -34,6 +37,14 @@ interface CaptureMetadata {
 function field(form: FormData, name: string, maxLength: number): string {
   const value = form.get(name);
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+}
+
+function getUploadMimeType(file: File): string {
+  const declaredType = file.type.toLowerCase();
+  if (declaredType && declaredType !== "application/octet-stream") return declaredType;
+  if (/\.heic$/i.test(file.name)) return "image/heic";
+  if (/\.heif$/i.test(file.name)) return "image/heif";
+  return declaredType;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -99,6 +110,13 @@ async function readCaptureMetadata(buffer: Buffer): Promise<CaptureMetadata> {
 }
 
 function hasExpectedSignature(buffer: Buffer, mimeType: string): boolean {
+  if (HEIF_MIME_TYPES.has(mimeType)) {
+    return (
+      buffer.length >= 12 &&
+      buffer.toString("ascii", 4, 8) === "ftyp" &&
+      HEIF_BRANDS.has(buffer.toString("ascii", 8, 12))
+    );
+  }
   if (mimeType === "image/jpeg") {
     return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   }
@@ -182,29 +200,67 @@ export async function POST(
   if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
     return NextResponse.json({ error: "Images must be no larger than 4 MB." }, { status: 413 });
   }
-  if (!Object.hasOwn(MIME_EXTENSION, file.type)) {
-    return NextResponse.json({ error: "Only JPEG, PNG, and WebP images are supported." }, { status: 415 });
+  const inputMimeType = getUploadMimeType(file);
+  const isHeif = HEIF_MIME_TYPES.has(inputMimeType);
+  if (!Object.hasOwn(MIME_EXTENSION, inputMimeType) && !isHeif) {
+    return NextResponse.json(
+      { error: "Only JPEG, PNG, WebP, and HEIC/HEIF images are supported." },
+      { status: 415 },
+    );
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  if (!hasExpectedSignature(buffer, file.type)) {
+  if (!hasExpectedSignature(buffer, inputMimeType)) {
     return NextResponse.json({ error: "The image contents do not match the selected file type." }, { status: 415 });
+  }
+
+  const captureMetadata = await readCaptureMetadata(buffer);
+  let sourceBuffer = buffer;
+  if (isHeif) {
+    try {
+      sourceBuffer = Buffer.from(
+        await heicConvert({ buffer, format: "JPEG", quality: 1 }),
+      );
+    } catch (error) {
+      console.error("Could not decode the uploaded HEIC photograph.", error);
+      return NextResponse.json(
+        { error: "This HEIC/HEIF image could not be decoded. Try exporting it as a standard still image." },
+        { status: 400 },
+      );
+    }
   }
 
   let metadata: Metadata;
   let thumbnail: Buffer;
+  let storedImage: Buffer;
   try {
-    const image = sharp(buffer, { limitInputPixels: MAX_IMAGE_PIXELS });
+    const image = sharp(sourceBuffer, { limitInputPixels: MAX_IMAGE_PIXELS });
     metadata = await image.metadata();
-    thumbnail = await sharp(buffer, { limitInputPixels: MAX_IMAGE_PIXELS })
+    thumbnail = await sharp(sourceBuffer, { limitInputPixels: MAX_IMAGE_PIXELS })
       .rotate()
       .resize({ width: 1400, height: 1400, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 84 })
       .toBuffer();
+    storedImage = buffer;
+    if (isHeif) {
+      for (const quality of [85, 78, 70, 62]) {
+        storedImage = await sharp(sourceBuffer, { limitInputPixels: MAX_IMAGE_PIXELS })
+          .rotate()
+          .webp({ quality, effort: 4 })
+          .toBuffer();
+        if (storedImage.length <= MAX_UPLOAD_BYTES) break;
+      }
+    }
   } catch {
     return NextResponse.json({ error: "The uploaded file is not a valid image." }, { status: 400 });
   }
 
+  if (isHeif && storedImage.length > MAX_UPLOAD_BYTES) {
+    return NextResponse.json(
+      { error: "The converted HEIC image exceeds the 4 MB storage limit. Use a smaller image." },
+      { status: 413 },
+    );
+  }
   if (!metadata.width || !metadata.height || metadata.width > 20_000 || metadata.height > 20_000) {
     return NextResponse.json({ error: "The image dimensions are not supported." }, { status: 400 });
   }
@@ -212,16 +268,16 @@ export async function POST(
   const rotated = metadata.orientation !== undefined && metadata.orientation >= 5 && metadata.orientation <= 8;
   const width = rotated ? metadata.height : metadata.width;
   const height = rotated ? metadata.width : metadata.height;
-  const captureMetadata = await readCaptureMetadata(buffer);
   const id = randomUUID();
-  const extension = MIME_EXTENSION[file.type];
+  const storageMimeType = isHeif ? "image/webp" : inputMimeType;
+  const extension = MIME_EXTENSION[storageMimeType];
   const originalPath = `${id}/original.${extension}`;
   const thumbnailPath = `${id}/thumbnail.webp`;
   const supabase = createSupabaseAdminClient();
   const storage = supabase.storage.from("photos");
 
-  const originalUpload = await storage.upload(originalPath, buffer, {
-    contentType: file.type,
+  const originalUpload = await storage.upload(originalPath, storedImage, {
+    contentType: storageMimeType,
     cacheControl: "31536000",
     upsert: false,
   });
